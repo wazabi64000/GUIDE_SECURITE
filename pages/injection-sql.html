@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Injection SQL - Guide de Sécurité</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="../index.html" class="nav-logo">SecurApp</a>
+            <button class="hamburger" aria-label="Menu navigation">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+            <ul class="nav-menu">
+                <li class="nav-item"><a href="../index.html" class="nav-link">Accueil</a></li>
+                <li class="nav-item"><a href="xss.html" class="nav-link">XSS</a></li>
+                <li class="nav-item"><a href="injection-sql.html" class="nav-link active">Injection SQL</a></li>
+                <li class="nav-item"><a href="csrf.html" class="nav-link">CSRF</a></li>
+                <li class="nav-item"><a href="auth.html" class="nav-link">Authentification</a></li>
+                <li class="nav-item"><a href="config.html" class="nav-link">Configuration</a></li>
+                <li class="nav-item"><a href="ci-cd.html" class="nav-link">CI/CD</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="container">
+        <div class="vulnerability-content">
+            <h2>Injection SQL</h2>
+            
+            <p>Les injections SQL permettent à des attaquants d'exécuter des commandes SQL malveillantes en manipulant les entrées utilisateur.</p>
+            
+            <div class="warning">
+                <h3>⚠️ Risques</h3>
+                <ul>
+                    <li>Accès non autorisé à des données sensibles</li>
+                    <li>Modification ou suppression de données</li>
+                    <li>Exfiltration de la base de données complète</li>
+                    <li>Exécution de commandes administrateur</li>
+                </ul>
+            </div>
+            
+            <h3>Exemple de vulnérabilité</h3>
+            <p>Dans une application Express avec MySQL, une requête construite de manière non sécurisée :</p>
+            
+            <div class="code-block">
+                <code>// Code vulnérable - Concaténation directe
+app.post('/login', (req, res) => {
+    const username = req.body.username;
+    const password = req.body.password;
+    
+    // VULNÉRABILITÉ: injection SQL possible
+    const query = `SELECT * FROM users WHERE username = '${username}' AND password = '${password}'`;
+    
+    connection.query(query, (error, results) => {
+        if (error) throw error;
+        
+        if (results.length > 0) {
+            res.send('Connexion réussie!');
+        } else {
+            res.send('Identifiants incorrects');
+        }
+    });
+});</code>
+            </div>
+            
+            <p>Un attaquant pourrait utiliser comme nom d'utilisateur :</p>
+            <div class="code-block">
+                <code>admin' -- </code>
+            </div>
+            
+            <p>Ce qui donnerait la requête SQL :</p>
+            <div class="code-block">
+                <code>SELECT * FROM users WHERE username = 'admin' -- ' AND password = ''</code>
+            </div>
+            
+            <h3>Solutions</h3>
+            <div class="solution">
+                <h4>1. Requêtes paramétrées (Prepared Statements)</h4>
+                <p>Avec MySQL2 (pour MySQL) :</p>
+                <div class="code-block">
+                    <code>// Solution: requêtes paramétrées
+app.post('/login', (req, res) => {
+    const username = req.body.username;
+    const password = req.body.password;
+    
+    // REQUÊTE SÉCURISÉE
+    const query = 'SELECT * FROM users WHERE username = ? AND password = ?';
+    
+    connection.execute(query, [username, password], (error, results) => {
+        if (error) throw error;
+        
+        if (results.length > 0) {
+            res.send('Connexion réussie!');
+        } else {
+            res.send('Identifiants incorrects');
+        }
+    });
+});</code>
+                </div>
+                
+                <h4>2. ORM (Object-Relational Mapping)</h4>
+                <p>Utiliser Sequelize (pour SQL) :</p>
+                <div class="code-block">
+                    <code>// Avec Sequelize
+const User = require('../models/User');
+
+app.post('/login', async (req, res) => {
+    try {
+        const user = await User.findOne({
+            where: {
+                username: req.body.username,
+                password: req.body.password
+            }
+        });
+        
+        if (user) {
+            res.send('Connexion réussie!');
+        } else {
+            res.send('Identifiants incorrects');
+        }
+    } catch (error) {
+        res.status(500).send('Erreur serveur');
+    }
+});</code>
+                </div>
+                
+                <h4>3. Validation des entrées</h4>
+                <p>Valider et sanitizer les entrées avec express-validator :</p>
+                <div class="code-block">
+                    <code>const { body, validationResult } = require('express-validator');
+
+app.post('/login',
+  [
+    body('username')
+      .isLength({ min: 3, max: 20 })
+      .trim()
+      .escape(),
+    body('password')
+      .isLength({ min: 6 })
+      .trim()
+  ],
+  (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+    
+    // Traitement sécurisé...
+});</code>
+                </div>
+            </div>
+            
+            <h3>Bonnes pratiques</h3>
+            <ul>
+                <li>Toujours utiliser des requêtes paramétrées ou un ORM</li>
+                <li>Valider et sanitizer toutes les entrées utilisateur</li>
+                <li>Appliquer le principe de moindre privilège aux comptes de base de données</li>
+                <li>Hash et saler les mots de passe (avec bcrypt, par exemple)</li>
+                <li>Journaliser et surveiller les tentatives d'injection SQL</li>
+            </ul>
+        </div>
+        
+        <div class="page-navigation">
+            <a href="xss.html" class="nav-button">← XSS</a>
+            <a href="csrf.html" class="nav-button">CSRF →</a>
+        </div>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>Guide créé pour la communauté des développeurs Express + React</p>
+        </div>
+    </footer>
+
+    <script src="../js/script.js"></script>
+</body>
+</html>

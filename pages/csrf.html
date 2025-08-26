@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CSRF - Guide de Sécurité</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="../index.html" class="nav-logo">SecurApp</a>
+            <button class="hamburger" aria-label="Menu navigation">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+            <ul class="nav-menu">
+                <li class="nav-item"><a href="../index.html" class="nav-link">Accueil</a></li>
+                <li class="nav-item"><a href="xss.html" class="nav-link">XSS</a></li>
+                <li class="nav-item"><a href="injection-sql.html" class="nav-link">Injection SQL</a></li>
+                <li class="nav-item"><a href="csrf.html" class="nav-link active">CSRF</a></li>
+                <li class="nav-item"><a href="auth.html" class="nav-link">Authentification</a></li>
+                <li class="nav-item"><a href="config.html" class="nav-link">Configuration</a></li>
+                <li class="nav-item"><a href="ci-cd.html" class="nav-link">CI/CD</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="container">
+        <div class="vulnerability-content">
+            <h2>CSRF (Cross-Site Request Forgery)</h2>
+            
+            <p>Les attaques CSRF trompent un utilisateur authentifié à exécuter des actions non désirées sur une application web.</p>
+            
+            <div class="warning">
+                <h3>⚠️ Risques</h3>
+                <ul>
+                    <li>Changement non autorisé des informations utilisateur</li>
+                    <li>Transfert de fonds dans les applications bancaires</li>
+                    <li>Modification des permissions et des rôles</li>
+                    <li>Achat non désiré dans les applications e-commerce</li>
+                </ul>
+            </div>
+            
+            <h3>Exemple de vulnérabilité</h3>
+            <p>Dans une application Express, un endpoint qui modifie l'email sans protection CSRF :</p>
+            
+            <div class="code-block">
+                <code>// Code vulnérable - Pas de protection CSRF
+app.post('/change-email', (req, res) => {
+    const newEmail = req.body.email;
+    const userId = req.session.userId;
+    
+    // Modification directe sans vérification
+    db.users.update({ email: newEmail }, { where: { id: userId } })
+        .then(() => res.send('Email modifié avec succès'))
+        .catch(error => res.status(500).send('Erreur'));
+});</code>
+            </div>
+            
+            <p>Un attaquant pourrait créer une page malveillante contenant :</p>
+            <div class="code-block">
+                <code>&lt;form action="https://votre-site.com/change-email" method="POST"&gt;
+    &lt;input type="hidden" name="email" value="attacker@example.com"&gt;
+    &lt;input type="submit" value="Voir cette offre spéciale!"&gt;
+&lt;/form&gt;
+&lt;script&gt;
+    document.forms[0].submit();
+&lt;/script&gt;</code>
+            </div>
+            
+            <h3>Solutions</h3>
+            <div class="solution">
+                <h4>1. Tokens CSRF</h4>
+                <p>Utiliser le middleware csurf pour Express :</p>
+                <div class="code-block">
+                    <code>const csrf = require('csurf');
+const csrfProtection = csrf({ cookie: true });
+
+// Appliquer la protection aux routes
+app.get('/form', csrfProtection, (req, res) => {
+    res.render('form', { csrfToken: req.csrfToken() });
+});
+
+app.post('/process', csrfProtection, (req, res) => {
+    // Traitement sécurisé
+    res.send('Formulaire traité avec succès');
+});</code>
+                </div>
+                
+                <h4>2. Double Soumission de Cookies</h4>
+                <p>Implémenter une défense sans état :</p>
+                <div class="code-block">
+                    <code>// Middleware personnalisé pour double soumission de cookies
+app.use((req, res, next) => {
+    if (['POST', 'PUT', 'DELETE'].includes(req.method)) {
+        const cookieToken = req.cookies['XSRF-TOKEN'];
+        const headerToken = req.headers['x-xsrf-token'];
+        
+        if (!cookieToken || cookieToken !== headerToken) {
+            return res.status(403).send('Token CSRF invalide');
+        }
+    }
+    next();
+});
+
+// Générer et définir le token
+app.use((req, res, next) => {
+    const token = require('crypto').randomBytes(64).toString('hex');
+    res.cookie('XSRF-TOKEN', token, { 
+        httpOnly: false, // Doit être accessible par JavaScript
+        secure: process.env.NODE_ENV === 'production'
+    });
+    next();
+});</code>
+                </div>
+                
+                <h4>3. Vérification de l'origine et du référent</h4>
+                <p>Valider les en-têtes Origin et Referer :</p>
+                <div class="code-block">
+                    <code>app.use((req, res, next) => {
+    if (['POST', 'PUT', 'DELETE'].includes(req.method)) {
+        const origin = req.get('Origin');
+        const referer = req.get('Referer');
+        
+        if (origin && !origin.endsWith('votre-domaine.com')) {
+            return res.status(403).send('Origine non autorisée');
+        }
+        
+        if (referer && !referer.startsWith('https://votre-domaine.com')) {
+            return res.status(403).send('Référent non autorisé');
+        }
+    }
+    next();
+});</code>
+                </div>
+                
+                <h4>4. SameSite Cookies</h4>
+                <p>Configurer les cookies de session avec l'attribut SameSite :</p>
+                <div class="code-block">
+                    <code>const session = require('express-session');
+
+app.use(session({
+    secret: 'votre-secret',
+    resave: false,
+    saveUninitialized: false,
+    cookie: { 
+        secure: true,
+        sameSite: 'strict' // ou 'lax' pour certains cas
+    }
+}));</code>
+                </div>
+            </div>
+            
+            <h3>Bonnes pratiques</h3>
+            <ul>
+                <li>Utiliser des tokens CSRF pour toutes les actions sensibles</li>
+                <li>Implémenter la double soumission de cookies comme défense secondaire</li>
+                <li>Configurer les cookies de session avec SameSite=Strict</li>
+                <li>Valider les en-têtes Origin et Referer pour les requêtes sensibles</li>
+                <li>Demander une reconfirmation pour les actions critiques</li>
+                <li>Utiliser des méthodes HTTP idempotentes correctement</li>
+            </ul>
+        </div>
+        
+        <div class="page-navigation">
+            <a href="injection-sql.html" class="nav-button">← Injection SQL</a>
+            <a href="auth.html" class="nav-button">Authentification →</a>
+        </div>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>Guide créé pour la communauté des développeurs Express + React</p>
+        </div>
+    </footer>
+
+    <script src="../js/script.js"></script>
+</body>
+</html>

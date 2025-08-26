@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Authentification - Guide de Sécurité</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="../index.html" class="nav-logo">SecurApp</a>
+            <button class="hamburger" aria-label="Menu navigation">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+            <ul class="nav-menu">
+                <li class="nav-item"><a href="../index.html" class="nav-link">Accueil</a></li>
+                <li class="nav-item"><a href="xss.html" class="nav-link">XSS</a></li>
+                <li class="nav-item"><a href="injection-sql.html" class="nav-link">Injection SQL</a></li>
+                <li class="nav-item"><a href="csrf.html" class="nav-link">CSRF</a></li>
+                <li class="nav-item"><a href="auth.html" class="nav-link active">Authentification</a></li>
+                <li class="nav-item"><a href="config.html" class="nav-link">Configuration</a></li>
+                <li class="nav-item"><a href="ci-cd.html" class="nav-link">CI/CD</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="container">
+        <div class="vulnerability-content">
+            <h2>Failles d'Authentification</h2>
+            
+            <p>Les failles d'authentification concernent tout ce qui touche à la connexion des utilisateurs : mots de passe faibles, sessions non sécurisées, réinitialisation de mot de passe défectueuse.</p>
+            
+            <div class="warning">
+                <h3>⚠️ Risques</h3>
+                <ul>
+                    <li>Usurpation d'identité d'utilisateurs</li>
+                    <li>Accès non autorisé à des données sensibles</li>
+                    <li>Prise de contrôle de comptes administrateur</li>
+                    <li>Exécution d'actions au nom d'autres utilisateurs</li>
+                </ul>
+            </div>
+            
+            <h3>Exemples de vulnérabilités</h3>
+            <p>Stocker les mots de passe en texte brut dans la base de données :</p>
+            
+            <div class="code-block">
+                <code>// DANGEREUX : mot de passe en clair
+utilisateurs = [
+    { username: "admin", password: "admin123" },
+    { username: "user1", password: "password123" }
+]</code>
+            </div>
+            
+            <p>Mots de passe faibles acceptés sans validation :</p>
+            <div class="code-block">
+                <code>// Absence de politique de mot de passe fort
+app.post('/register', (req, res) => {
+    const { username, password } = req.body;
+    
+    // VULNÉRABILITÉ: aucun contrôle de complexité
+    if (password.length < 3) {
+        return res.status(400).send('Mot de passe trop court');
+    }
+    
+    // ... création du compte
+});</code>
+            </div>
+            
+            <h3>Solutions</h3>
+            <div class="solution">
+                <h4>1. Hashage sécurisé des mots de passe</h4>
+                <p>Utiliser bcrypt pour le hashage des mots de passe :</p>
+                <div class="code-block">
+                    <code>import bcrypt from 'bcrypt';
+const saltRounds = 12;
+
+app.post('/register', async (req, res) => {
+    try {
+        const { username, password } = req.body;
+        
+        // Hashage sécurisé du mot de passe
+        const hashedPassword = await bcrypt.hash(password, saltRounds);
+        
+        await db.users.create({ username, password: hashedPassword });
+        res.send('Compte créé avec succès');
+    } catch (error) {
+        res.status(500).send('Erreur');
+    }
+});
+
+// Vérification lors de la connexion
+app.post('/login', async (req, res) => {
+    try {
+        const { username, password } = req.body;
+        const user = await db.users.findOne({ where: { username } });
+        
+        if (!user) {
+            return res.status(401).send('Identifiants incorrects');
+        }
+        
+        const match = await bcrypt.compare(password, user.password);
+        
+        if (match) {
+            // Créer la session
+            req.session.userId = user.id;
+            res.send('Connexion réussie');
+        } else {
+            res.status(401).send('Identifiants incorrects');
+        }
+    } catch (error) {
+        res.status(500).send('Erreur');
+    }
+});</code>
+                </div>
+                
+                <h4>2. Politique de mot de passe fort</h4>
+                <p>Imposer des exigences de complexité :</p>
+                <div class="code-block">
+                    <code>import PasswordValidator from 'password-validator';
+const schema = new PasswordValidator();
+
+schema
+.is().min(10)
+.is().max(100)
+.has().uppercase()
+.has().lowercase()
+.has().digits()
+.has().symbols()
+.has().not().spaces();
+
+app.post('/register', (req, res) => {
+    const { username, password } = req.body;
+    
+    if (!schema.validate(password)) {
+        return res.status(400).send('Le mot de passe doit contenir au moins 10 caractères, dont majuscules, minuscules, chiffres et symboles');
+    }
+    
+    // ... traitement sécurisé
+});</code>
+                </div>
+                
+                <h4>3. Authentification à deux facteurs (2FA)</h4>
+                <p>Implémenter la 2FA avec speakeasy :</p>
+                <div class="code-block">
+                    <code>import speakeasy from 'speakeasy';
+import QRCode from 'qrcode';
+
+// Générer un secret 2FA
+app.get('/2fa/setup', (req, res) => {
+    const secret = speakeasy.generateSecret({ name: 'Votre App' });
+    
+    // Sauvegarder le secret pour l'utilisateur
+    req.user.temp2FASecret = secret.base32;
+    
+    // Générer QR Code
+    QRCode.toDataURL(secret.otpauth_url, (err, data_url) => {
+        res.json({ qrCode: data_url });
+    });
+});
+
+// Vérifier le code 2FA
+app.post('/2fa/verify', (req, res) => {
+    const { token } = req.body;
+    const verified = speakeasy.totp.verify({
+        secret: req.user.temp2FASecret,
+        encoding: 'base32',
+        token: token
+    });
+    
+    if (verified) {
+        // Activer la 2FA pour l'utilisateur
+        req.user.twoFactorEnabled = true;
+        req.user.twoFactorSecret = req.user.temp2FASecret;
+        res.send('2FA activée avec succès');
+    } else {
+        res.status(400).send('Code invalide');
+    }
+});</code>
+                </div>
+                
+                <h4>4. Gestion sécurisée des sessions</h4>
+                <p>Configurer express-session correctement :</p>
+                <div class="code-block">
+                    <code>import session from 'express-session';
+import connectRedis from 'connect-redis';
+
+const RedisStore = connectRedis(session);
+
+app.use(session({
+    store: new RedisStore({ client: redisClient }),
+    secret: process.env.SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+        secure: process.env.NODE_ENV === 'production',
+        httpOnly: true,
+        maxAge: 24 * 60 * 60 * 1000, // 24 heures
+        sameSite: 'strict'
+    },
+    name: 'secureSessionId' // Ne pas utiliser le nom par défaut
+}));</code>
+                </div>
+            </div>
+            
+            <h3>Bonnes pratiques</h3>
+            <ul>
+                <li>Toujours hasher les mots de passe avec des algorithmes robustes (bcrypt, scrypt, Argon2)</li>
+                <li>Imposer une politique de mot de passe fort (longueur, complexité)</li>
+                <li>Implémenter l'authentification à deux facteurs pour les comptes sensibles</li>
+                <li>Limiter les tentatives de connexion pour prévenir les attaques par force brute</li>
+                <li>Utiliser des cookies de session sécurisés (httpOnly, secure, sameSite)</li>
+                <li>Invalider les sessions après déconnexion et après un certain temps d'inactivité</li>
+                <li>Mettre en place une journalisation des tentatives de connexion</li>
+            </ul>
+        </div>
+        
+        <div class="page-navigation">
+            <a href="csrf.html" class="nav-button">← CSRF</a>
+            <a href="config.html" class="nav-button">Configuration →</a>
+        </div>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>Guide créé pour la communauté des développeurs Express + React</p>
+        </div>
+    </footer>
+
+    <script src="../js/script.js"></script>
+</body>
+</html>

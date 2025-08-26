@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configuration - Guide de Sécurité Web</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="../index.html" class="nav-logo">SecurWebGuide</a>
+            <ul class="nav-menu">
+                <li class="nav-item">
+                    <a href="../index.html" class="nav-link">Accueil</a>
+                </li>
+                <li class="nav-item">
+                    <a href="xss.html" class="nav-link">XSS</a>
+                </li>
+                <li class="nav-item">
+                    <a href="injection-sql.html" class="nav-link">Injection SQL</a>
+                </li>
+                <li class="nav-item">
+                    <a href="csrf.html" class="nav-link">CSRF</a>
+                </li>
+                <li class="nav-item">
+                    <a href="auth.html" class="nav-link">Authentification</a>
+                </li>
+                <li class="nav-item">
+                    <a href="config.html" class="nav-link active">Configuration</a>
+                </li>
+                <li class="nav-item">
+                    <a href="ci-cd.html" class="nav-link">CI/CD Sécurisé</a>
+                </li>
+            </ul>
+            <div class="hamburger">
+                <span class="bar"></span>
+                <span class="bar"></span>
+                <span class="bar"></span>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container">
+        <div class="vulnerability-content">
+            <h2>Mauvaise Configuration de la Sécurité</h2>
+            
+            <p>Les mauvaises configurations de sécurité sont une cause fréquente de violations de données, permettant l'accès non autorisé à des informations sensibles ou à des fonctionnalités critiques.</p>
+            
+            <div class="warning">
+                <h3>⚠️ Risques</h3>
+                <ul>
+                    <li>Exposition de données sensibles ou de fichiers de configuration</li>
+                    <li>Accès à des interfaces d'administration non protégées</li>
+                    <li>Exécution de services avec des privilèges excessifs</li>
+                    <li>Activation de fonctionnalités dangereuses ou dépréciées</li>
+                </ul>
+            </div>
+            
+            <h3>Exemples de vulnérabilités</h3>
+            <p>Fichiers de configuration exposés avec des secrets :</p>
+            
+            <div class="code-block">
+                <code>// .env exposé accidentellement
+DB_HOST=localhost
+DB_USER=root
+DB_PASS=password123
+JWT_SECRET=mon-super-secret-tres-securise
+API_KEY=abcdef1234567890</code>
+            </div>
+            
+            <p>Interfaces d'administration exposées sans authentification :</p>
+            <div class="code-block">
+                <code>// Route Express exposant une interface d'admin
+app.use('/admin', express.static('admin-panel'));
+
+// Ou pire, une console MongoDB exposée
+app.use('/mongodb', require('express-mongo-admin'));</code>
+            </div>
+            
+            <h3>Solutions</h3>
+            <div class="solution">
+                <h4>1. Gestion sécurisée des secrets</h4>
+                <p>Utiliser dotenv pour les variables d'environnement :</p>
+                <div class="code-block">
+                    <code>// Installation
+npm install dotenv
+
+// Usage dans app.js
+require('dotenv').config();
+
+const express = require('express');
+const app = express();
+
+// Accéder aux variables d'environnement
+const dbConfig = {
+    host: process.env.DB_HOST,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASS,
+    database: process.env.DB_NAME
+};
+
+// Fichier .env (NE JAMAIS COMMITTER)
+DB_HOST=localhost
+DB_USER=app_user
+DB_PASS=un_mot_de_passe_tres_complexe_ici
+DB_NAME=ma_base
+JWT_SECRET=une_phrase_secrete_tres_longue_et_complexe
+API_KEY=votre_cle_api_ici</code>
+                </div>
+                
+                <h4>2. Configuration sécurisée d'Express</h4>
+                <p>Utiliser Helmet.js pour sécuriser les en-têtes HTTP :</p>
+                <div class="code-block">
+                    <code>const helmet = require('helmet');
+app.use(helmet());
+
+// Configuration personnalisée de Helmet
+app.use(helmet({
+    contentSecurityPolicy: {
+        directives: {
+            defaultSrc: ["'self'"],
+            styleSrc: ["'self'", "'unsafe-inline'"],
+            scriptSrc: ["'self'"],
+            imgSrc: ["'self'", "data:", "https:"],
+            objectSrc: ["'none'"]
+        }
+    },
+    hsts: {
+        maxAge: 31536000,
+        includeSubDomains: true,
+        preload: true
+    }
+}));
+
+// Désactiver l'exposition de technologies utilisées
+app.disable('x-powered-by');</code>
+                </div>
+                
+                <h4>3. Configuration CORS sécurisée</h4>
+                <p>Configurer CORS de manière restrictive :</p>
+                <div class="code-block">
+                    <code>const cors = require('cors');
+
+// Configuration CORS restrictive
+const corsOptions = {
+    origin: function (origin, callback) {
+        const allowedOrigins = [
+            'https://votre-domaine.com',
+            'https://www.votre-domaine.com',
+            'https://admin.votre-domaine.com'
+        ];
+        
+        if (!origin || allowedOrigins.indexOf(origin) !== -1) {
+            callback(null, true);
+        } else {
+            callback(new Error('Not allowed by CORS'));
+        }
+    },
+    methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
+    maxAge: 86400 // 24 heures
+};
+
+app.use(cors(corsOptions));</code>
+                </div>
+                
+                <h4>4. Sécurisation des dossiers et fichiers</h4>
+                <p>Empêcher l'accès aux fichiers sensibles :</p>
+                <div class="code-block">
+                    <code>// Middleware pour bloquer l'accès aux fichiers sensibles
+app.use((req, res, next) => {
+    const sensitiveFiles = [
+        /\.env$/,
+        /\.git$/,
+        /\.htaccess$/,
+        /\.htpasswd$/,
+        /\/node_modules\//,
+        /\/\.git\//,
+        /\/logs\//,
+        /\/config\//
+    ];
+    
+    if (sensitiveFiles.some(pattern => pattern.test(req.path))) {
+        return res.status(403).send('Accès interdit');
+    }
+    
+    next();
+});
+
+// Servir les fichiers statiques de manière sécurisée
+app.use('/public', express.static('public', {
+    dotfiles: 'deny', // Empêcher l'accès aux fichiers commençant par .
+    index: false,     // Désactiver l'indexation automatique
+    setHeaders: (res, path) => {
+        // Headers de sécurité pour les fichiers statiques
+        if (path.endsWith('.html')) {
+            res.setHeader('X-Content-Type-Options', 'nosniff');
+        }
+    }
+}));</code>
+                </div>
+            </div>
+            
+            <h3>Bonnes pratiques</h3>
+            <ul>
+                <li>Ne jamais committer de secrets dans le code source ou le gestionnaire de version</li>
+                <li>Utiliser des variables d'environnement pour la configuration</li>
+                <li>Configurer Helmet.js pour sécuriser les en-têtes HTTP</li>
+                <li>Restreindre les configurations CORS aux origines autorisées uniquement</li>
+                <li>Désactiver l'exposition des informations sur les technologies utilisées</li>
+                <li>Protéger les interfaces d'administration par authentification forte</li>
+                <li>Auditer régulièrement les configurations de sécurité</li>
+                <li>Utiliser des outils comme eslint-plugin-security pour détecter les problèmes</li>
+            </ul>
+            
+            <h3>Checklist de configuration sécurisée</h3>
+            <div class="code-block">
+                <code># Checklist de sécurité pour une application Express
+☐ Variables d'environnement utilisées pour tous les secrets
+☐ Helmet.js configuré et activé
+☐ CORS configuré de manière restrictive
+☐ Désactivation de x-powered-by
+☐ Validation des entrées avec express-validator
+☐ Protection CSRF activée pour les formulaires
+☐ Cookies de session sécurisés (httpOnly, secure, sameSite)
+☐ Mots de passe hashés avec bcrypt
+☐ Logging des activités sensibles
+☐ Rate limiting pour prévenir les attaques par force brute
+☐ Gestion des erreurs sans exposition d'informations sensibles
+☐ Headers de sécurité pour les contenus statiques
+☐ Audit des dépendances avec npm audit ou Snyk</code>
+            </div>
+        </div>
+        
+        <nav class="page-navigation">
+            <a href="auth.html" class="nav-button">← Authentification</a>
+            <a href="ci-cd.html" class="nav-button">CI/CD Sécurisé →</a>
+        </nav>
+    </main>
+
+    <footer>
+        <p>Guide créé pour renforcer la sécurité des applications web modernes</p>
+    </footer>
+
+    <script src="../js/script.js"></script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guide Sécurité Express + React</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="index.html" class="nav-logo">SecurApp</a>
+            <button class="hamburger" aria-label="Menu navigation">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+            <ul class="nav-menu">
+                <li class="nav-item"><a href="index.html" class="nav-link active">Accueil</a></li>
+                <li class="nav-item"><a href="pages/xss.html" class="nav-link">XSS</a></li>
+                <li class="nav-item"><a href="pages/injection-sql.html" class="nav-link">Injection SQL</a></li>
+                <li class="nav-item"><a href="pages/csrf.html" class="nav-link">CSRF</a></li>
+                <li class="nav-item"><a href="pages/auth.html" class="nav-link">Authentification</a></li>
+                <li class="nav-item"><a href="pages/config.html" class="nav-link">Configuration</a></li>
+                <li class="nav-item"><a href="pages/ci-cd.html" class="nav-link">CI/CD</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <header class="hero">
+        <div class="container">
+            <h1>Guide de Sécurité pour Applications Express + React</h1>
+            <p>Apprenez à sécuriser vos applications web modernes avec des explications claires et des exemples concrets</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="intro-section">
+            <h2>Pourquoi la sécurité web est essentielle</h2>
+            <p>Les applications web modernes (Express.js, SQL, React, Vite) sont puissantes mais présentent des risques de sécurité si elles ne sont pas correctement configurées.</p>
+            
+            <div class="tech-grid">
+                <div class="tech-card">
+                    <h3>Express.js</h3>
+                    <p>Framework web pour Node.js, nécessite une configuration sécurisée</p>
+                </div>
+                <div class="tech-card">
+                    <h3>Base de données SQL</h3>
+                    <p>MySQL, PostgreSQL - risques d'injection SQL</p>
+                </div>
+                <div class="tech-card">
+                    <h3>React + Vite</h3>
+                    <p>Applications frontend modernes avec leurs propres considérations de sécurité</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="vulnerabilities-section">
+            <h2>Vulnérabilités courantes et leurs solutions</h2>
+            
+            <div class="vuln-grid">
+                <article class="vuln-card">
+                    <h3><a href="pages/xss.html">XSS (Cross-Site Scripting)</a></h3>
+                    <p>Injection de scripts malveillants dans vos pages web</p>
+                    <div class="solution-badge">Solution: Validation des entrées</div>
+                </article>
+                
+                <article class="vuln-card">
+                    <h3><a href="pages/injection-sql.html">Injection SQL</a></h3>
+                    <p>Exécution de commandes SQL non autorisées</p>
+                    <div class="solution-badge">Solution: Requêtes paramétrées</div>
+                </article>
+                
+                <article class="vuln-card">
+                    <h3><a href="pages/csrf.html">CSRF (Cross-Site Request Forgery)</a></h3>
+                    <p>Actions non autorisées effectuées au nom de l'utilisateur</p>
+                    <div class="solution-badge">Solution: Tokens CSRF</div>
+                </article>
+                
+                <article class="vuln-card">
+                    <h3><a href="pages/auth.html">Failles d'authentification</a></h3>
+                    <p>Problèmes de gestion des sessions et mots de passe</p>
+                    <div class="solution-badge">Solution: Bcrypt, JWT</div>
+                </article>
+                
+                <article class="vuln-card">
+                    <h3><a href="pages/config.html">Mauvaise configuration</a></h3>
+                    <p>Paramètres par défaut non sécurisés</p>
+                    <div class="solution-badge">Solution: Helmet.js</div>
+                </article>
+                
+                <article class="vuln-card">
+                    <h3><a href="pages/ci-cd.html">CI/CD non sécurisé</a></h3>
+                    <p>Déploiement de code vulnérable</p>
+                    <div class="solution-badge">Solution: Audit, Tests</div>
+                </article>
+            </div>
+        </section>
+
+        <section class="quick-start">
+            <h2>Démarrage rapide de sécurisation</h2>
+            <div class="code-block">
+                <code>
+# Installation des modules de sécurité de base
+npm install helmet cors express-rate-limit bcryptjs jsonwebtoken
+
+# Audit des vulnérabilités
+npm audit
+                </code>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>Guide créé pour la communauté des développeurs Express + React</p>
+            <p>Consultez les pages individuelles pour des solutions détaillées à chaque problème de sécurité</p>
+        </div>
+    </footer>
+
+    <script src="js/script.js"></script>
+</body>
+</html>

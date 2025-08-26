@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CI/CD Sécurisé - Guide de Sécurité Web</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="../index.html" class="nav-logo">SecurWebGuide</a>
+            <ul class="nav-menu">
+                <li class="nav-item">
+                    <a href="../index.html" class="nav-link">Accueil</a>
+                </li>
+                <li class="nav-item">
+                    <a href="xss.html" class="nav-link">XSS</a>
+                </li>
+                <li class="nav-item">
+                    <a href="injection-sql.html" class="nav-link">Injection SQL</a>
+                </li>
+                <li class="nav-item">
+                    <a href="csrf.html" class="nav-link">CSRF</a>
+                </li>
+                <li class="nav-item">
+                    <a href="auth.html" class="nav-link">Authentification</a>
+                </li>
+                <li class="nav-item">
+                    <a href="config.html" class="nav-link">Configuration</a>
+                </li>
+                <li class="nav-item">
+                    <a href="ci-cd.html" class="nav-link active">CI/CD Sécurisé</a>
+                </li>
+            </ul>
+            <div class="hamburger">
+                <span class="bar"></span>
+                <span class="bar"></span>
+                <span class="bar"></span>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container">
+        <div class="vulnerability-content">
+            <h2>CI/CD Sécurisé</h2>
+            
+            <p>Un pipeline CI/CD (Intégration Continue/Déploiement Continu) sécurisé est essentiel pour garantir que le code déployé en production est exempt de vulnérabilités et que les secrets ne sont pas exposés.</p>
+            
+            <div class="warning">
+                <h3>⚠️ Risques</h3>
+                <ul>
+                    <li>Exposition de secrets dans le code ou les artefacts de build</li>
+                    <li>Déploiement de code contenant des vulnérabilités connues</li>
+                    <li>Accès non autorisé aux environnements de production</li>
+                    <li>Compromission de la chaîne d'approvisionnement logicielle</li>
+                </ul>
+            </div>
+            
+            <h3>Exemples de vulnérabilités</h3>
+            <p>Secrets codés en dur dans le dépôt Git :</p>
+            
+            <div class="code-block">
+                <code>// config.js - AVANT (vulnérable)
+module.exports = {
+    database: {
+        host: 'localhost',
+        user: 'admin',
+        password: 'monMotDePasseSecret', // SECRET EXPOSÉ
+        name: 'ma_base'
+    },
+    apiKey: 'ABCDEF1234567890', // SECRET EXPOSÉ
+    jwtSecret: 'secretSuperSecret' // SECRET EXPOSÉ
+};</code>
+            </div>
+            
+            <p>Scripts de déploiement non sécurisés :</p>
+            <div class="code-block">
+                <code># Script de déploiement vulnérable
+#!/bin/bash
+
+# Mot de passe en clair dans le script
+DB_PASSWORD="password123"
+
+# Connexion non sécurisée
+scp -r ./dist user@production-server:/app
+
+# Commande avec secrets en clair
+ssh user@production-server "DATABASE_PASSWORD=password123 npm run start"</code>
+            </div>
+            
+            <h3>Solutions</h3>
+            <div class="solution">
+                <h4>1. Gestion sécurisée des secrets avec GitHub Actions</h4>
+                <p>Utiliser les secrets GitHub et les variables d'environnement :</p>
+                <div class="code-block">
+                    <code># .github/workflows/deploy.yml
+name: Deploy to Production
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '18'
+        cache: 'npm'
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Run tests
+      run: npm test
+
+    - name: Run security audit
+      run: npm audit --audit-level=moderate
+
+    - name: Build application
+      run: npm run build
+      env:
+        VITE_API_URL: ${{ vars.API_URL }}
+        VITE_APP_VERSION: ${{ github.sha }}
+
+    - name: Deploy to production
+      uses: appleboy/ssh-action@master
+      with:
+        host: ${{ secrets.PRODUCTION_HOST }}
+        username: ${{ secrets.PRODUCTION_USER }}
+        key: ${{ secrets.PRODUCTION_SSH_KEY }}
+        script: |
+          cd /app
+          export DATABASE_PASSWORD="${{ secrets.PRODUCTION_DB_PASSWORD }}"
+          export API_KEY="${{ secrets.PRODUCTION_API_KEY }}"
+          npm run deploy</code>
+                </div>
+                
+                <h4>2. Analyse de sécurité dans le pipeline CI</h4>
+                <p>Intégrer des outils d'analyse de sécurité :</p>
+                <div class="code-block">
+                    <code># .github/workflows/security.yml
+name: Security Scan
+
+on: [push, pull_request]
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+      
+    - name: Snyk security scan
+      uses: snyk/actions/node@master
+      env:
+        SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      with:
+        args: --severity-threshold=high
+        
+    - name: Check for secrets in code
+      uses: gitleaks/gitleaks-action@v2
+      
+    - name: OWASP ZAP scan
+      uses: zaproxy/action-full-scan@v0.10.0
+      with:
+        target: 'https://your-test-app.com'
+        token: ${{ secrets.GITHUB_TOKEN }}
+        
+    - name: Run ESLint security rules
+      run: npx eslint --config .eslintrc.security.js .</code>
+                </div>
+                
+                <h4>3. Configuration d'ESLint pour la sécurité</h4>
+                <p>Créer un fichier de configuration sécurité :</p>
+                <div class="code-block">
+                    <code>// .eslintrc.security.js
+module.exports = {
+    plugins: ['security'],
+    extends: ['plugin:security/recommended'],
+    rules: {
+        'security/detect-buffer-noassert': 'error',
+        'security/detect-child-process': 'error',
+        'security/detect-disable-mustache-escape': 'error',
+        'security/detect-eval-with-expression': 'error',
+        'security/detect-no-csrf-before-method-override': 'error',
+        'security/detect-non-literal-fs-filename': 'error',
+        'security/detect-non-literal-regexp': 'error',
+        'security/detect-non-literal-require': 'error',
+        'security/detect-object-injection': 'warn',
+        'security/detect-possible-timing-attacks': 'error',
+        'security/detect-pseudoRandomBytes': 'error',
+        'security/detect-unsafe-regex': 'error'
+    }
+};
+
+// Script package.json
+{
+  "scripts": {
+    "lint:security": "eslint --config .eslintrc.security.js src/",
+    "audit": "npm audit --audit-level=moderate",
+    "scan:secrets": "gitleaks detect --source . --verbose"
+  }
+}</code>
+                </div>
+                
+                <h4>4. Conteneurisation sécurisée avec Docker</h4>
+                <p>Dockerfile sécurisé pour les applications Node.js :</p>
+                <div class="code-block">
+                    <code># Dockerfile multi-stage pour réduire la taille et la surface d'attaque
+FROM node:18-alpine AS builder
+
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --only=production
+
+FROM node:18-alpine AS runtime
+
+# Créer un utilisateur non-root pour la sécurité
+RUN addgroup -g 1001 -S nodejs && \
+    adduser -S nextjs -u 1001 -G nodejs
+
+WORKDIR /app
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
+COPY --chown=nextjs:nodejs . .
+
+# Configuration de sécurité
+USER nextjs
+
+# Exposer le port de l'application
+EXPOSE 3000
+
+# Variables d'environnement
+ENV NODE_ENV=production \
+    PORT=3000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:3000/health || exit 1
+
+# Commande de démarrage
+CMD ["node", "server.js"]</code>
+                </div>
+            </div>
+            
+            <h3>Bonnes pratiques</h3>
+            <ul>
+                <li>Ne jamais stocker de secrets dans le code source ou le gestionnaire de version</li>
+                <li>Utiliser les secrets management de votre plateforme CI/CD (GitHub Secrets, GitLab CI Variables, etc.)</li>
+                <li>Implémenter des scans de sécurité dans le pipeline (dépendances, code, conteneurs)</li>
+                <li>Utiliser des images de base minimales et sécurisées pour les conteneurs Docker</li>
+                <li>Exécuter les processus en tant qu'utilisateur non-root dans les conteneurs</li>
+                <li>Signer et vérifier les images Docker pour prévenir les attaques de la chaîne d'approvisionnement</li>
+                <li>Automatiser les mises à jour de dépendances avec Dependabot ou Renovate</li>
+                <li>Implémenter des revues de code obligatoires pour les modifications sensibles</li>
+            </ul>
+            
+            <h3>Checklist CI/CD sécurisé</h3>
+            <div class="code-block">
+                <code># Checklist de sécurité CI/CD
+☐ Aucun secret dans le code source ou l'historique Git
+☐ Utilisation des secrets management de la plateforme CI/CD
+☐ Analyses de sécurité des dépendances (npm audit, Snyk)
+☐ Analyses de sécurité du code (ESLint security, Gitleaks)
+☐ Tests de sécurité de l'application (OWASP ZAP)
+☐ Images Docker construites à partir de sources minimales et sécurisées
+☐ Processus exécutés en tant qu'utilisateur non-root dans les conteneurs
+☐ Journalisation et monitoring des déploiements
+☐ Plans de rollback en cas d'incident
+☐ Revues de code obligatoires pour les modifications sensibles
+☐ Pipeline d'urgence pour les correctifs de sécurité critiques
+☐ Authentification à deux facteurs pour tous les accès aux plateformes CI/CD</code>
+            </div>
+        </div>
+        
+        <nav class="page-navigation">
+            <a href="config.html" class="nav-button">← Configuration</a>
+            <a href="../index.html" class="nav-button">Accueil →</a>
+        </nav>
+    </main>
+
+    <footer>
+        <p>Guide créé pour renforcer la sécurité des applications web modernes</p>
+    </footer>
+
+    <script src="../js/script.js"></script>
+</body>
+</html>

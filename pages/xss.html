@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XSS - Guide de Sécurité</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="../index.html" class="nav-logo">SecurApp</a>
+            <button class="hamburger" aria-label="Menu navigation">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+            <ul class="nav-menu">
+                <li class="nav-item"><a href="../index.html" class="nav-link">Accueil</a></li>
+                <li class="nav-item"><a href="xss.html" class="nav-link active">XSS</a></li>
+                <li class="nav-item"><a href="injection-sql.html" class="nav-link">Injection SQL</a></li>
+                <li class="nav-item"><a href="csrf.html" class="nav-link">CSRF</a></li>
+                <li class="nav-item"><a href="auth.html" class="nav-link">Authentification</a></li>
+                <li class="nav-item"><a href="config.html" class="nav-link">Configuration</a></li>
+                <li class="nav-item"><a href="ci-cd.html" class="nav-link">CI/CD</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="container">
+        <div class="vulnerability-content">
+            <h2>XSS (Cross-Site Scripting)</h2>
+            
+            <p>Les attaques XSS permettent à des attaquants d'injecter des scripts malveillants dans des pages web vues par d'autres utilisateurs.</p>
+            
+            <div class="warning">
+                <h3>⚠️ Risques</h3>
+                <ul>
+                    <li>Vol de cookies de session</li>
+                    <li>Défacement de site web</li>
+                    <li>Redirection vers des sites malveillants</li>
+                    <li>Exécution d'actions au nom de l'utilisateur</li>
+                </ul>
+            </div>
+            
+            <h3>Exemple de vulnérabilité en React</h3>
+            <p>Dans un composant React, l'utilisation dangereuse de dangerouslySetInnerHTML :</p>
+            
+            <div class="code-block">
+                <code>// Composant React vulnérable
+function UserProfile({ user }) {
+    // DANGER : permet l'exécution de code JavaScript
+    return (
+        &lt;div&gt;
+            &lt;h1&gt;Profil de {user.name}&lt;/h1&gt;
+            &lt;div dangerouslySetInnerHTML={{ __html: user.bio }} /&gt;
+        &lt;/div&gt;
+    );
+}</code>
+            </div>
+            
+            <h3>Solutions</h3>
+            <div class="solution">
+                <h4>1. Nettoyer les entrées utilisateur</h4>
+                <p>Utiliser DOMPurify pour nettoyer le HTML :</p>
+                <div class="code-block">
+                    <code>import DOMPurify from 'dompurify';
+
+function UserProfile({ user }) {
+    const cleanBio = DOMPurify.sanitize(user.bio);
+    
+    return (
+        &lt;div&gt;
+            &lt;h1&gt;Profil de {user.name}&lt;/h1&gt;
+            &lt;div dangerouslySetInnerHTML={{ __html: cleanBio }} /&gt;
+        &lt;/div&gt;
+    );
+}</code>
+                </div>
+                
+                <h4>2. Échappement des données côté serveur (Express)</h4>
+                <p>Utiliser express-validator pour valider et nettoyer les données :</p>
+                <div class="code-block">
+                    <code>const { body, validationResult } = require('express-validator');
+
+app.post('/comment',
+  body('content').escape(), // Échappe le HTML
+  (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+    
+    // Traitement sécurisé...
+});</code>
+                </div>
+                
+                <h4>3. Headers de sécurité</h4>
+                <p>Utiliser Helmet.js pour définir des en-têtes HTTP sécurisés :</p>
+                <div class="code-block">
+                    <code>const helmet = require('helmet');
+app.use(helmet());
+app.use(helmet.xssFilter()); // Filtre XSS spécifique</code>
+                </div>
+                
+                <h4>4. Politique de Sécurité de Contenu (CSP)</h4>
+                <p>Implémenter une CSP pour restreindre l'exécution de scripts :</p>
+                <div class="code-block">
+                    <code>app.use(helmet.contentSecurityPolicy({
+  directives: {
+    defaultSrc: ["'self'"],
+    scriptSrc: ["'self'", "trusted-cdn.com"],
+    objectSrc: ["'none'"],
+    upgradeInsecureRequests: [],
+  },
+}));</code>
+                </div>
+            </div>
+            
+            <h3>Bonnes pratiques</h3>
+            <ul>
+                <li>Toujours échapper les données avant de les afficher</li>
+                <li>Valider et sanitizer toutes les entrées utilisateur</li>
+                <li>Utiliser des headers HTTP sécurisés (CSP, X-XSS-Protection)</li>
+                <li>Encoder les données selon le contexte (HTML, JavaScript, URL)</li>
+                <li>Éviter dangerouslySetInnerHTML dans React quand c'est possible</li>
+            </ul>
+        </div>
+        
+        <div class="page-navigation">
+            <a href="../index.html" class="nav-button">← Retour à l'accueil</a>
+            <a href="injection-sql.html" class="nav-button">Injection SQL →</a>
+        </div>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>Guide créé pour la communauté des développeurs Express + React</p>
+        </div>
+    </footer>
+
+    <script src="../js/script.js"></script>
+</body>
+</html>
